@@ -1,0 +1,25 @@
+{
+  "name": "lefthook-make-commit-message-test",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "prepare": "lefthook install"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daisuke0926dev/lefthook-make-commit-message-test.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/daisuke0926dev/lefthook-make-commit-message-test/issues"
+  },
+  "homepage": "https://github.com/daisuke0926dev/lefthook-make-commit-message-test#readme",
+  "devDependencies": {
+    "lefthook": "^2.0.8"
+  }
+}

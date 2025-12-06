@@ -1,0 +1,14 @@
+# Lefthook設定ファイル
+# Git hooksを管理し、コミットメッセージを自動生成します
+
+prepare-commit-msg:
+  commands:
+    generate-commit-message:
+      run: node scripts/generate-commit-message.js {1}
+      # {1} はコミットメッセージファイルのパス
+
+pre-commit:
+  commands:
+    # 将来的にlintやテストを追加可能
+    # lint:
+    #   run: npm run lint
