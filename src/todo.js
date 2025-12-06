@@ -11,9 +11,10 @@ const storage = require('./storage');
 const args = process.argv.slice(2);
 const command = args[0];
 
-// タスク管理（メモリ上）
-let todos = [];
-let nextId = 1;
+// データを読み込む
+const data = storage.load();
+let todos = data.todos;
+let nextId = data.nextId;
 
 /**
  * 新しいタスクを追加
@@ -34,6 +35,7 @@ function addTask(task) {
   };
 
   todos.push(newTodo);
+  storage.save(todos, nextId);
   console.log(`✓ タスクを追加しました (ID: ${newTodo.id})`);
   console.log(`  ${newTodo.task}`);
 }
@@ -78,6 +80,7 @@ function completeTask(id) {
   }
 
   todo.completed = !todo.completed;
+  storage.save(todos, nextId);
   const status = todo.completed ? '完了' : '未完了';
   console.log(`✓ タスクを${status}にしました (ID: ${taskId})`);
   console.log(`  ${todo.task}`);

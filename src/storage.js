@@ -12,20 +12,43 @@ const DATA_FILE = path.join(DATA_DIR, 'todos.json');
 
 /**
  * データを読み込む
- * @returns {Array} タスクの配列
+ * @returns {Object} { todos: タスクの配列, nextId: 次のID }
  */
 function load() {
-  // 未実装：現在は空配列を返す
-  return [];
+  try {
+    if (!fs.existsSync(DATA_FILE)) {
+      return { todos: [], nextId: 1 };
+    }
+
+    const data = fs.readFileSync(DATA_FILE, 'utf8');
+    return JSON.parse(data);
+  } catch (error) {
+    console.error('データの読み込みに失敗しました:', error.message);
+    return { todos: [], nextId: 1 };
+  }
 }
 
 /**
  * データを保存する
  * @param {Array} todos - 保存するタスクの配列
+ * @param {number} nextId - 次のID
  */
-function save(todos) {
-  // 未実装：何もしない
-  console.log('save機能は未実装です');
+function save(todos, nextId) {
+  try {
+    // データディレクトリが存在しない場合は作成
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+
+    const data = {
+      todos,
+      nextId
+    };
+
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch (error) {
+    console.error('データの保存に失敗しました:', error.message);
+  }
 }
 
 module.exports = {
