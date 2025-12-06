@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * コミットメッセージ自動生成スクリプト
+ * コミットメッセージ自動生成スクリプト（改善版）
  *
- * git diffの内容を解析して、適切なコミットメッセージを生成します。
+ * git diffの内容を詳細に解析して、意味のあるコミットメッセージを生成します。
  */
 
 const { execSync } = require('child_process');
@@ -25,17 +25,20 @@ if (existingMsg && !existingMsg.startsWith('#')) {
 }
 
 try {
-  // ステージングされた変更を取得
-  const diff = execSync('git diff --cached --name-status', { encoding: 'utf8' });
+  // ステージングされた変更を取得（ファイル名とステータス）
+  const nameStatus = execSync('git diff --cached --name-status', { encoding: 'utf8' });
 
-  if (!diff.trim()) {
+  if (!nameStatus.trim()) {
     // ステージングされた変更がない場合
     console.log('ステージングされた変更がありません');
     process.exit(0);
   }
 
+  // 実際の変更内容を取得（diff）
+  const diffContent = execSync('git diff --cached --unified=3', { encoding: 'utf8' });
+
   // 変更内容を解析
-  const changes = parseDiff(diff);
+  const changes = parseChanges(nameStatus, diffContent);
 
   // コミットメッセージを生成
   const message = generateCommitMessage(changes);
@@ -44,6 +47,7 @@ try {
   fs.writeFileSync(commitMsgFile, message + '\n\n' + existingMsg);
 
   console.log('✓ コミットメッセージを自動生成しました');
+  console.log(`  ${message.split('\n')[0]}`);
 
 } catch (error) {
   console.error('Error:', error.message);
@@ -51,17 +55,22 @@ try {
 }
 
 /**
- * git diffの出力を解析
+ * 変更内容を解析
  */
-function parseDiff(diff) {
-  const lines = diff.trim().split('\n');
+function parseChanges(nameStatus, diffContent) {
+  const lines = nameStatus.trim().split('\n');
   const changes = {
     added: [],
     modified: [],
     deleted: [],
-    renamed: []
+    renamed: [],
+    fileTypes: new Set(),
+    addedFunctions: [],
+    addedFeatures: [],
+    modifiedAreas: []
   };
 
+  // ファイルステータスを解析
   lines.forEach(line => {
     const [status, ...files] = line.split('\t');
     const file = files[0];
@@ -80,73 +89,163 @@ function parseDiff(diff) {
         changes.renamed.push(file);
         break;
     }
+
+    // ファイルタイプを検出
+    detectFileType(file, changes.fileTypes);
   });
 
+  // diff内容から追加された関数や機能を抽出
+  analyzeDiffContent(diffContent, changes);
+
   return changes;
+}
+
+/**
+ * diff内容を解析して追加された機能を抽出
+ */
+function analyzeDiffContent(diffContent, changes) {
+  const lines = diffContent.split('\n');
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // 追加された行のみを対象
+    if (!line.startsWith('+')) continue;
+
+    // 関数定義を検出（JavaScript/TypeScript）
+    const funcMatch = line.match(/^\+\s*(?:async\s+)?(?:function\s+)?(\w+)\s*\([^)]*\)\s*\{?/);
+    if (funcMatch && !line.includes('//')) {
+      const funcName = funcMatch[1];
+      if (!['if', 'for', 'while', 'switch', 'catch'].includes(funcName)) {
+        changes.addedFunctions.push(funcName);
+      }
+    }
+
+    // アロー関数を検出
+    const arrowMatch = line.match(/^\+\s*(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>/);
+    if (arrowMatch) {
+      changes.addedFunctions.push(arrowMatch[1]);
+    }
+
+    // 機能的なキーワードを検出
+    if (line.includes('追加') || line.includes('add')) {
+      changes.addedFeatures.push('追加機能');
+    }
+    if (line.includes('一覧') || line.includes('list')) {
+      changes.addedFeatures.push('一覧表示');
+    }
+    if (line.includes('完了') || line.includes('complete')) {
+      changes.addedFeatures.push('完了機能');
+    }
+    if (line.includes('保存') || line.includes('save') || line.includes('永続')) {
+      changes.addedFeatures.push('データ保存');
+    }
+    if (line.includes('読み込') || line.includes('load')) {
+      changes.addedFeatures.push('データ読込');
+    }
+  }
+
+  // 重複を削除
+  changes.addedFunctions = [...new Set(changes.addedFunctions)];
+  changes.addedFeatures = [...new Set(changes.addedFeatures)];
 }
 
 /**
  * 変更内容からコミットメッセージを生成
  */
 function generateCommitMessage(changes) {
-  const parts = [];
-
-  // ファイルタイプを判定
-  const allFiles = [
-    ...changes.added,
-    ...changes.modified,
-    ...changes.deleted
-  ];
-
-  const fileTypes = detectFileTypes(allFiles);
-
-  // プレフィックスを決定
   let prefix = 'chore';
-  if (changes.added.length > 0 && changes.modified.length === 0) {
-    prefix = 'feat';
-  } else if (changes.modified.length > 0) {
-    prefix = 'update';
-  } else if (changes.deleted.length > 0 && changes.added.length === 0) {
-    prefix = 'remove';
-  }
-
-  // メッセージ本文を生成
   let subject = '';
 
-  if (fileTypes.has('config')) {
-    subject = '設定ファイルを更新';
-  } else if (fileTypes.has('docs')) {
+  // ドキュメントの変更
+  if (changes.fileTypes.has('docs') && changes.fileTypes.size === 1) {
     prefix = 'docs';
-    subject = 'ドキュメントを更新';
-  } else if (fileTypes.has('test')) {
-    prefix = 'test';
-    subject = 'テストを追加';
-  } else {
-    // デフォルトのメッセージ
-    const totalChanges = changes.added.length + changes.modified.length + changes.deleted.length;
-    subject = `${totalChanges}個のファイルを変更`;
+    if (changes.added.length > 0) {
+      subject = 'ドキュメントを追加';
+    } else {
+      subject = 'ドキュメントを更新';
+    }
+    return `${prefix}: ${subject}`;
   }
 
-  return `${prefix}: ${subject}`;
+  // テストの変更
+  if (changes.fileTypes.has('test') && changes.fileTypes.size === 1) {
+    prefix = 'test';
+    subject = 'テストを追加';
+    return `${prefix}: ${subject}`;
+  }
+
+  // 新規ファイル追加のみ（コードファイル）
+  if (changes.added.length > 0 && changes.modified.length === 0 && changes.deleted.length === 0) {
+    prefix = 'feat';
+
+    if (changes.fileTypes.has('code')) {
+      // 追加された機能から推測
+      if (changes.addedFeatures.length > 0) {
+        subject = `${changes.addedFeatures[0]}を実装`;
+      } else {
+        subject = '新規機能を追加';
+      }
+    } else if (changes.fileTypes.has('config')) {
+      subject = '設定ファイルを追加';
+    } else {
+      subject = 'ファイルを追加';
+    }
+
+    return `${prefix}: ${subject}`;
+  }
+
+  // ファイル変更（機能追加・修正）
+  if (changes.modified.length > 0 || (changes.added.length > 0 && changes.modified.length > 0)) {
+    // 追加された関数や機能から判断
+    if (changes.addedFunctions.length > 0 || changes.addedFeatures.length > 0) {
+      prefix = 'feat';
+
+      if (changes.addedFeatures.length > 0) {
+        const features = changes.addedFeatures.slice(0, 2).join('・');
+        subject = `${features}を実装`;
+      } else if (changes.addedFunctions.length > 0) {
+        const funcNames = changes.addedFunctions.slice(0, 2).join(', ');
+        subject = `${funcNames}機能を追加`;
+      } else {
+        subject = '機能を追加';
+      }
+    } else {
+      // 機能追加が検出されない場合はリファクタリングまたは修正
+      if (changes.fileTypes.has('config')) {
+        prefix = 'chore';
+        subject = '設定を更新';
+      } else {
+        prefix = 'refactor';
+        subject = 'コードを改善';
+      }
+    }
+
+    return `${prefix}: ${subject}`;
+  }
+
+  // 削除のみ
+  if (changes.deleted.length > 0 && changes.added.length === 0 && changes.modified.length === 0) {
+    prefix = 'chore';
+    subject = '不要なファイルを削除';
+    return `${prefix}: ${subject}`;
+  }
+
+  // デフォルト
+  return 'chore: 変更を適用';
 }
 
 /**
- * ファイルタイプを検出
+ * ファイルタイプを検出してSetに追加
  */
-function detectFileTypes(files) {
-  const types = new Set();
-
-  files.forEach(file => {
-    if (file.match(/\.(md|txt|rst)$/i)) {
-      types.add('docs');
-    } else if (file.match(/\.(json|yml|yaml|toml|ini|env)$/i)) {
-      types.add('config');
-    } else if (file.match(/\.(test|spec)\.(js|ts|jsx|tsx)$/i) || file.includes('__tests__')) {
-      types.add('test');
-    } else if (file.match(/\.(js|ts|jsx|tsx|py|rb|go|java|c|cpp)$/i)) {
-      types.add('code');
-    }
-  });
-
-  return types;
+function detectFileType(file, typesSet) {
+  if (file.match(/\.(md|txt|rst)$/i)) {
+    typesSet.add('docs');
+  } else if (file.match(/\.(json|yml|yaml|toml|ini|env|gitignore)$/i) || file === '.gitignore') {
+    typesSet.add('config');
+  } else if (file.match(/\.(test|spec)\.(js|ts|jsx|tsx)$/i) || file.includes('__tests__')) {
+    typesSet.add('test');
+  } else if (file.match(/\.(js|ts|jsx|tsx|py|rb|go|java|c|cpp)$/i)) {
+    typesSet.add('code');
+  }
 }
