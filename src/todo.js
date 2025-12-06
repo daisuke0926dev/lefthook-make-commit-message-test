@@ -39,6 +39,51 @@ function addTask(task) {
 }
 
 /**
+ * タスク一覧を表示
+ */
+function listTasks() {
+  if (todos.length === 0) {
+    console.log('タスクはありません');
+    return;
+  }
+
+  console.log('\nタスク一覧:');
+  console.log('─────────────────────────────');
+  todos.forEach(todo => {
+    const status = todo.completed ? '✓' : ' ';
+    const taskDisplay = todo.completed
+      ? `\x1b[2m${todo.task}\x1b[0m`  // グレーアウト
+      : todo.task;
+    console.log(`[${status}] ${todo.id}. ${taskDisplay}`);
+  });
+  console.log('─────────────────────────────');
+  console.log(`合計: ${todos.length}件 (完了: ${todos.filter(t => t.completed).length}件)`);
+}
+
+/**
+ * タスクを完了/未完了に切り替え
+ * @param {number} id - タスクID
+ */
+function completeTask(id) {
+  const taskId = parseInt(id);
+  if (isNaN(taskId)) {
+    console.error('エラー: 有効なタスクIDを指定してください');
+    return;
+  }
+
+  const todo = todos.find(t => t.id === taskId);
+  if (!todo) {
+    console.error(`エラー: ID ${taskId} のタスクが見つかりません`);
+    return;
+  }
+
+  todo.completed = !todo.completed;
+  const status = todo.completed ? '完了' : '未完了';
+  console.log(`✓ タスクを${status}にしました (ID: ${taskId})`);
+  console.log(`  ${todo.task}`);
+}
+
+/**
  * ヘルプメッセージを表示
  */
 function showHelp() {
@@ -76,10 +121,11 @@ function main() {
       addTask(taskText);
       break;
     case 'list':
-      console.log('listコマンドは未実装です');
+      listTasks();
       break;
     case 'complete':
-      console.log('completeコマンドは未実装です');
+      const taskId = args[1];
+      completeTask(taskId);
       break;
     default:
       console.error(`エラー: 不明なコマンド "${command}"`);
