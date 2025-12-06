@@ -1,8 +1,8 @@
 {
   "name": "lefthook-make-commit-message-test",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Lefthookによるコミットメッセージ自動生成のテストプロジェクト + Todo CLI実装",
+  "main": "src/todo.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "prepare": "lefthook install",
@@ -12,8 +12,8 @@
     "type": "git",
     "url": "git+https://github.com/daisuke0926dev/lefthook-make-commit-message-test.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["lefthook", "git-hooks", "commit-message", "todo", "cli"],
+  "author": "Daisuke",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
