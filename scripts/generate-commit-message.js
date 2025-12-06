@@ -151,28 +151,34 @@ function analyzeDiffContent(diffContent, changes) {
 }
 
 /**
- * 変更内容からコミットメッセージを生成
+ * 変更内容からコミットメッセージを生成（詳細版）
  */
 function generateCommitMessage(changes) {
   let prefix = 'chore';
   let subject = '';
+  const details = [];
 
   // ドキュメントの変更
   if (changes.fileTypes.has('docs') && changes.fileTypes.size === 1) {
     prefix = 'docs';
     if (changes.added.length > 0) {
       subject = 'ドキュメントを追加';
+      details.push(...changes.added.map(f => `- ${f}を追加`));
     } else {
       subject = 'ドキュメントを更新';
+      details.push(...changes.modified.map(f => `- ${f}を更新`));
     }
-    return `${prefix}: ${subject}`;
+    return buildMessage(prefix, subject, details, changes);
   }
 
   // テストの変更
   if (changes.fileTypes.has('test') && changes.fileTypes.size === 1) {
     prefix = 'test';
     subject = 'テストを追加';
-    return `${prefix}: ${subject}`;
+    if (changes.addedFunctions.length > 0) {
+      details.push(...changes.addedFunctions.map(f => `- ${f}のテストを追加`));
+    }
+    return buildMessage(prefix, subject, details, changes);
   }
 
   // 新規ファイル追加のみ（コードファイル）
@@ -183,16 +189,24 @@ function generateCommitMessage(changes) {
       // 追加された機能から推測
       if (changes.addedFeatures.length > 0) {
         subject = `${changes.addedFeatures[0]}を実装`;
+        details.push(...changes.addedFeatures.map(f => `- ${f}を追加`));
       } else {
         subject = '新規機能を追加';
       }
+
+      if (changes.addedFunctions.length > 0) {
+        details.push('');
+        details.push('追加された関数:');
+        details.push(...changes.addedFunctions.map(f => `- ${f}()`));
+      }
     } else if (changes.fileTypes.has('config')) {
       subject = '設定ファイルを追加';
+      details.push(...changes.added.map(f => `- ${f}`));
     } else {
       subject = 'ファイルを追加';
     }
 
-    return `${prefix}: ${subject}`;
+    return buildMessage(prefix, subject, details, changes);
   }
 
   // ファイル変更（機能追加・修正）
@@ -204,35 +218,91 @@ function generateCommitMessage(changes) {
       if (changes.addedFeatures.length > 0) {
         const features = changes.addedFeatures.slice(0, 2).join('・');
         subject = `${features}を実装`;
+
+        // 機能の詳細を追加
+        changes.addedFeatures.forEach(feature => {
+          details.push(`- ${feature}を追加`);
+        });
       } else if (changes.addedFunctions.length > 0) {
         const funcNames = changes.addedFunctions.slice(0, 2).join(', ');
         subject = `${funcNames}機能を追加`;
       } else {
         subject = '機能を追加';
       }
+
+      // 追加された関数のリスト
+      if (changes.addedFunctions.length > 0) {
+        if (details.length > 0) details.push('');
+        details.push('追加された関数:');
+        details.push(...changes.addedFunctions.map(f => `- ${f}()`));
+      }
     } else {
       // 機能追加が検出されない場合はリファクタリングまたは修正
       if (changes.fileTypes.has('config')) {
         prefix = 'chore';
         subject = '設定を更新';
+        details.push(...changes.modified.map(f => `- ${f}を更新`));
       } else {
         prefix = 'refactor';
         subject = 'コードを改善';
+        details.push(...changes.modified.map(f => `- ${f}をリファクタリング`));
       }
     }
 
-    return `${prefix}: ${subject}`;
+    return buildMessage(prefix, subject, details, changes);
   }
 
   // 削除のみ
   if (changes.deleted.length > 0 && changes.added.length === 0 && changes.modified.length === 0) {
     prefix = 'chore';
     subject = '不要なファイルを削除';
-    return `${prefix}: ${subject}`;
+    details.push(...changes.deleted.map(f => `- ${f}を削除`));
+    return buildMessage(prefix, subject, details, changes);
   }
 
   // デフォルト
-  return 'chore: 変更を適用';
+  return buildMessage(prefix, '変更を適用', details, changes);
+}
+
+/**
+ * コミットメッセージを構築
+ */
+function buildMessage(prefix, subject, details, changes) {
+  const lines = [`${prefix}: ${subject}`];
+
+  // 空行
+  if (details.length > 0 || changes.added.length > 0 || changes.modified.length > 0) {
+    lines.push('');
+  }
+
+  // 詳細
+  if (details.length > 0) {
+    lines.push(...details);
+  }
+
+  // 変更ファイル一覧
+  const allChangedFiles = [
+    ...changes.added,
+    ...changes.modified,
+    ...changes.deleted
+  ];
+
+  if (allChangedFiles.length > 0) {
+    if (details.length > 0) lines.push('');
+    lines.push('変更ファイル:');
+
+    if (changes.added.length > 0) {
+      changes.added.forEach(f => lines.push(`- ${f} (新規)`));
+    }
+    if (changes.modified.length > 0) {
+      changes.modified.forEach(f => lines.push(`- ${f} (変更)`));
+    }
+    if (changes.deleted.length > 0) {
+      changes.deleted.forEach(f => lines.push(`- ${f} (削除)`));
+    }
+  }
+
+  return lines.join('\n');
 }
 
 /**
