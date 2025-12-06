@@ -11,6 +11,33 @@ const storage = require('./storage');
 const args = process.argv.slice(2);
 const command = args[0];
 
+// タスク管理（メモリ上）
+let todos = [];
+let nextId = 1;
+
+/**
+ * 新しいタスクを追加
+ * @param {string} task - タスクの内容
+ */
+function addTask(task) {
+  if (!task) {
+    console.error('エラー: タスクの内容を指定してください');
+    console.log('使用例: npm run todo add "買い物に行く"');
+    return;
+  }
+
+  const newTodo = {
+    id: nextId++,
+    task: task,
+    completed: false,
+    createdAt: new Date().toISOString()
+  };
+
+  todos.push(newTodo);
+  console.log(`✓ タスクを追加しました (ID: ${newTodo.id})`);
+  console.log(`  ${newTodo.task}`);
+}
+
 /**
  * ヘルプメッセージを表示
  */
@@ -45,7 +72,8 @@ function main() {
 
   switch (command) {
     case 'add':
-      console.log('addコマンドは未実装です');
+      const taskText = args.slice(1).join(' ');
+      addTask(taskText);
       break;
     case 'list':
       console.log('listコマンドは未実装です');
